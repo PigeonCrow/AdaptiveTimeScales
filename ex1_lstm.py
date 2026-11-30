@@ -20,7 +20,7 @@ FIT_END = 120
 #HIDDENL = 32 
 HIDDENL = 64 
 
-OUT = f"lstm_out_{HIDDENL}"
+OUT = "lstm_out_" + str(HIDDENL)
 #OUT = "lstm_out_16"
 #OUT = "lstm_out_32"
 #OUT = "lstm_out_64"
@@ -112,12 +112,14 @@ def train(network, inputs, targets, answered):
         if epoch % 50 == 0:
             
             points = 100 * loss.item() ** 0.5
-            print("epoch {}: error on the training trials {:.2f} points".format(epoch, points))
+            print ("epoch ", epoch, ": error on the training trials",  points, " points")
 
 
 # predictions for every session
 def predict(network, inputs):
+
     with torch.no_grad():
+
         return 100 * network(inputs).numpy()
 
 
@@ -130,9 +132,12 @@ def print_errors(prediction, outcome, response):
     test_error = np.sqrt(np.nanmean(error[:, FIT_END - 1:] ** 2))
     baseline_error = np.sqrt(np.nanmean(baseline[:, FIT_END - 1:] ** 2))
 
-    print(f"error on fit trials  (2 to {FIT_END}): {fit_error:.2f} points")
-    print(f"error on test trials ({FIT_END + 1} to {N_TRIALS}): {test_error:.2f} points")
-    print(f"error on test trials, last outcome as prediction: {baseline_error:.2f} points")
+    e
+
+    print("fit trial err  (2 to " + str(FIT_END) + "): " + str(fit_error) + " points")
+    print("test trial err (" + str(FIT_END + 1) + " to " + str(N_TRIALS) + "): " + str(test_error) + " points")
+    print("error on test trials, last outcome as prediction: " + str(baseline_error) + " points")
+
 
 
 # one row per trial (trials 2 to 240)
@@ -153,15 +158,18 @@ def plot_session(sessions, outcome, response, prediction, row, path):
     plt.figure(figsize=(11, 4))
 
     plt.axvspan(FIT_END + 0.5, N_TRIALS + 0.5, color="whitesmoke", label="test trials")
-    plt.scatter(trials, outcome[row], s=10, color="gray", label="outcome")
+
+    plt.scatter(trials, outcome[row], s = 10, color="gray", label="outcome")
     plt.plot(trials, response[row], color="royalblue", label="human")
     plt.plot(trials[1:], prediction[row], color="red", label="LSTM")
 
     plt.xlabel("trial")
     plt.ylabel("value (0 to 100)")
+
     plt.title(f"subject {sessions["ID"][row]:g}, session {sessions["session"][row]:g}")
+
     plt.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.15))
-    plt.savefig(path, dpi=150, bbox_inches="tight")
+    plt.savefig(path, bbox_inches="tight")
     plt.close()
 
 
@@ -188,7 +196,8 @@ if __name__ == "__main__":
     print_errors(prediction, outcome, response)
 
     # save and plot
-    torch.save(network.state_dict(), f"{OUT}/lstm_weights_{HIDDENL}.pt")
+    torch.save(network.state_dict(), OUT + "/lstm_weights_{HIDDENL}.pt")
 
-    save_predictions(sessions, prediction, f"{OUT}/lstm_predictions.csv")
-    plot_session(sessions, outcome, response, prediction, row=0, path=f"{OUT}/lstm_session.png")
+    save_predictions(sessions, prediction, OUT + "/lstm_predictions.csv")
+
+    plot_session(sessions, outcome, response, prediction, row=0, path=OUT+"/lstm_session.png")

@@ -1,4 +1,13 @@
 import os
+
+os.environ["XLA_FLAGS"] = (
+
+    "--xla_force_host_platform_device_count=4 "
+    "--xla_cpu_use_thunk_runtime=false"
+)#"--xla_force_host_platform_device_count=4 "
+
+
+
 import jax
 import matplotlib.pyplot as plt
 import numpy as np
@@ -35,7 +44,7 @@ def load_data():
 
     trials = table.sort_values(["ID", "session", "trials"])
 
-    sessions = trials[["ID", "session"]].drop_duplicates().reset_index(drop=True)
+    sessions = trials[["ID", "session"]].drop_duplicates().reset_index(drop = True)
     outcome = trials["outcome"].to_numpy().reshape(len(sessions), N_TRIALS)
     response = trials["response"].to_numpy().reshape(len(sessions), N_TRIALS)
 
@@ -43,15 +52,27 @@ def load_data():
     return sessions, outcome, response
 
 
-# network 
-def build_network(first_outcome, omega, theta):
+# # network 
+# def build_network(first_outcome, omega, theta):
+
+#     network = (
+
+#         Network()
+#         .add_nodes(precision=1 / NOISE_SD ** 2)                                                     # 0 u
+#         .add_nodes(value_children=0, mean=first_outcome, precision=1 / 3, tonic_volatility=omega)   # 1 x
+#         .add_nodes(volatility_children=1, mean=4.0, precision=10.0, tonic_volatility=theta)         # 2 x_v
+#     )
+
+#     return network
+
+def build_network(first_outcome=50.0, omega=0.0, theta=-6.0, omega_alpha=-6.0):
 
     network = (
-
-        Network()
-        .add_nodes(precision=1 / NOISE_SD ** 2)                                                     # 0 u
-        .add_nodes(value_children=0, mean=first_outcome, precision=1 / 3, tonic_volatility=omega)   # 1 x
-        .add_nodes(volatility_children=1, mean=4.0, precision=10.0, tonic_volatility=theta)         # 2 x_v
+        Network(mean_field_updates=True)
+        .add_nodes()                                                                                                  # 0 u
+        .add_nodes(value_children=0, mean=first_outcome, precision=1 / 3, tonic_volatility=omega)                     # 1 x
+        .add_nodes(volatility_children=0, mean=np.log(5.0 ** 2), precision=1 / 3, tonic_volatility=omega_alpha + 1)   # 2 x_alpha
+        .add_nodes(volatility_children=1, mean=3.0, precision=10.0, tonic_volatility=theta)                           # 3 x_v
     )
 
     return network
@@ -94,7 +115,10 @@ def fit(sessions, outcome, response):
 
         pm.Normal("response", mu=mu, sigma=sigma, observed=observed)
 
-        idata = pm.sample(draws=1000, tune=1000, chains=2, cores=1, random_seed=0)
+        #idata = pm.sample(draws=1000, tune=1000, chains=4, cores=2, random_seed=0)
+
+        idata = pm.sample(draws=1000, tune=1000, chains=4, nuts_sampler="numpyro", nuts_sampler_kwargs={"chain_method": "parallel"}, random_seed=0)
+
 
     #print(az.summary(idata, var_names=["omega", "theta", "eta"]))
 
@@ -106,10 +130,10 @@ def fit(sessions, outcome, response):
     for name in ["omega", "theta", "eta"]:
 
         parameters[name] = mean[name].values
-        parameters[f"{name}_sd"] = sd[name].values
+        parameters[ name+ "_sd"] = sd[name].values
 
-    #        pm.Normal("response", mu=prediction[session_index, trial_index], sigma=pm.math.exp(eta)[session_index], observed=fit_response[session_index, trial_index])
-
+    #        pm.Normal("response", mu = prediction[session_index, trial_index], sigma = pm.math.exp(eta)[session_index], observed = fit_response[session_index, trial_index])
+ 
 #         estimate = pm.find_MAP(tol=1e-12)   # tol  until no improvement
 
 #     return sessions.assign(omega=estimate["omega"], theta=estimate["theta"], eta=estimate["eta"])
@@ -117,7 +141,7 @@ def fit(sessions, outcome, response):
     return parameters
 
 
-# predictions for every session, trials 2 to 240, with the fitted parameters
+# predictions for every session with  itted parameters
 def predict(parameters, outcome):
 
     omega = parameters["omega"].to_numpy()
@@ -172,8 +196,8 @@ def plot_session(sessions, outcome, response, prediction, row, path):
     plt.ylabel("value (0 to 100)")
 
     plt.title(f"subject {sessions['ID'][row]:g}, session {sessions['session'][row]:g}")
-    plt.legend(frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.15))
-    plt.savefig(path, dpi=150, bbox_inches="tight")
+    plt.legend(frameon = False, ncol = 4, loc = "upper center", bbox_to_anchor=(0.5, -0.15))
+    plt.savefig(path, bbox_inches="tight")
     plt.close()
 
 
@@ -209,10 +233,10 @@ if __name__ == "__main__":
     #print_errors(prediction, outcome, response)
 
     # save and plot
-    parameters.to_csv(f"{OUT}/ghgf_parameters.csv", index=False)
+    parameters.to_csv(OUT+"/ghgf_parameters.csv", index=False)
 
 
-    plot_session(sessions, outcome, response, prediction, row=0, path=f"{OUT}/ghgf_session.png")
-    plot_beliefs(parameters, outcome, row=0, path=f"{OUT}/ghgf_beliefs.png")
+    plot_session(sessions, outcome, response, prediction, row=0, path=OUT+"/ghgf_session.png")
+    plot_beliefs(parameters, outcome, row=0, path=OUT+"/ghgf_beliefs.png")
 
-    build_network(1,1,1).plot_network()
+    build_network(1,1,1).plot_network().render(OUT+"/network", format="png", cleanup=True )
