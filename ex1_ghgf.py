@@ -60,28 +60,28 @@ def load_data():
 #         Network()
 #         .add_nodes(precision=1 / NOISE_SD ** 2)                                                     # 0 u
 #         .add_nodes(value_children=0, mean=first_outcome, precision=1 / 3, tonic_volatility=omega)   # 1 x
-#         .add_nodes(volatility_children=1, mean=4.0, precision=10.0, tonic_volatility=theta)         # 2 x_v
+#         .add_nodes(volatility_children=1, mean=4, precision=10, tonic_volatility=theta)            # 2 x_v
 #     )
 
 #     return network
 
-def build_network(first_outcome=50.0, omega=0.0, theta=-6.0, omega_alpha=-6.0):
+def build_network(first_outcome, omega, theta, omega_alpha):
 
     network = (
         Network(mean_field_updates=True)
         .add_nodes()                                                                                                  # 0 u
         .add_nodes(value_children=0, mean=first_outcome, precision=1 / 3, tonic_volatility=omega)                     # 1 x
-        .add_nodes(volatility_children=0, mean=np.log(5.0 ** 2), precision=1 / 3, tonic_volatility=omega_alpha + 1)   # 2 x_alpha
-        .add_nodes(volatility_children=1, mean=3.0, precision=10.0, tonic_volatility=theta)                           # 3 x_v
+        .add_nodes(volatility_children=0, mean=np.log(5 ** 2), precision=1 / 3, tonic_volatility=omega_alpha + 1)   # 2 x_alpha
+        .add_nodes(volatility_children=1, mean=4, precision=10, tonic_volatility=theta)                              # 3 x_v
     )
 
     return network
 
 
 # predictions for one session
-def predict_session(omega, theta, outcomes):
+def predict_session(omega, theta, omega_alpha, outcomes):
 
-    network = build_network(outcomes[0], omega, theta).input_data(input_data=outcomes[1:])
+    network = build_network(outcomes[0], omega, theta, omega_alpha).input_data(input_data=outcomes[1:])
 
     return network.node_trajectories[1]["expected_mean"]
 
@@ -104,11 +104,14 @@ def fit(sessions, outcome, response):
 
     with pm.Model():
 
-        omega = pm.Normal("omega", 0.0, 2.0, shape=len(sessions))
-        theta = pm.Normal("theta", -6.0, 2.0, shape=len(sessions))
-        eta = pm.Normal("eta", 1.0, 2.0, shape=len(sessions))
+        omega = pm.Normal("omega", 0, 2, shape=len(sessions))
+        theta = pm.Normal("theta", -6, 2, shape=len(sessions))
+        eta = pm.Normal("eta", 1, 2, shape=len(sessions))
 
-        prediction = predict_sessions(omega, theta, outcome[:, :FIT_END])
+        omega_alpha = pm.Normal("omega_alpha", -6, 2, shape=len(sessions))
+
+        prediction = predict_sessions(omega, theta, omega_alpha, outcome[:, :FIT_END])
+
         mu = prediction[session_index, trial_index]
         sigma = pm.math.exp(eta)[session_index]
 
@@ -117,8 +120,9 @@ def fit(sessions, outcome, response):
 
         #idata = pm.sample(draws=1000, tune=1000, chains=4, cores=2, random_seed=0)
 
-        idata = pm.sample(draws=1000, tune=1000, chains=4, nuts_sampler="numpyro", nuts_sampler_kwargs={"chain_method": "parallel"}, random_seed=0)
-
+        #idata = pm.sample(draws=1000, tune=1000, chains=4, nuts_sampler="numpyro", nuts_sampler_kwargs={"chain_method": "parallel"}, random_seed=0)
+        start = pm.find_MAP(tol=1e-12)
+        idata = pm.sample(draws=500, tune=500, chains=4, initvals=start, nuts_sampler="numpyro", nuts={"chain_method": "parallel", "max_tree_depth": 8}, random_seed=0)
 
     #print(az.summary(idata, var_names=["omega", "theta", "eta"]))
 
@@ -127,7 +131,7 @@ def fit(sessions, outcome, response):
 
     parameters = sessions.copy()
 
-    for name in ["omega", "theta", "eta"]:
+    for name in ["omega", "theta", "eta", "omega_alpha"]:
 
         parameters[name] = mean[name].values
         parameters[ name+ "_sd"] = sd[name].values
@@ -146,8 +150,9 @@ def predict(parameters, outcome):
 
     omega = parameters["omega"].to_numpy()
     theta = parameters["theta"].to_numpy()
+    omega_alpha = parameters["omega_alpha"].to_numpy()
 
-    return np.asarray(jax.vmap(predict_session)(omega, theta, outcome))
+    return np.asarray(jax.vmap(predict_session)(omega, theta, omega_alpha, outcome))
 
 
 # error delta prediction response 
@@ -206,7 +211,11 @@ def plot_beliefs(parameters, outcome, row, path):
 
     omega = parameters["omega"][row]
     theta = parameters["theta"][row]
-    network = build_network(outcome[row, 0], omega, theta).input_data(input_data=outcome[row, 1:])
+
+    omega_alpha = parameters["omega_alpha"][row]
+
+    network = build_network(outcome[row, 0], omega, theta, omega_alpha).input_data(input_data=outcome[row, 1:])
+  
 
     network.plot_trajectories()
 
@@ -239,4 +248,4 @@ if __name__ == "__main__":
     plot_session(sessions, outcome, response, prediction, row=0, path=OUT+"/ghgf_session.png")
     plot_beliefs(parameters, outcome, row=0, path=OUT+"/ghgf_beliefs.png")
 
-    build_network(1,1,1).plot_network().render(OUT+"/network", format="png", cleanup=True )
+    build_network(1,1,1,1).plot_network().render(OUT+"/network", format="png", cleanup=True )

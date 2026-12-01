@@ -67,7 +67,7 @@ class TransformerNetwork(nn.Module):
         super().__init__()
         
         self.embed = nn.Linear(1, HIDDEN_DIM)
-        self.transformer = nn.TransformerEncoderLayer(d_model = HIDDEN_DIM, nhead = 1, dim_feedforward = HIDDEN_DIM, dropout = 0.0, batch_first = True)
+        self.transformer = nn.TransformerEncoderLayer(d_model = HIDDEN_DIM, nhead = 1, dim_feedforward = HIDDEN_DIM, dropout = 0, batch_first = True)
         self.output = nn.Linear(HIDDEN_DIM, 1)
 
         self.log_slope = nn.Parameter(torch.zeros(()))   # slope = exp(log_slope), starts at 1
