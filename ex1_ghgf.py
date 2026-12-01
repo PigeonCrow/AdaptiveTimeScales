@@ -52,18 +52,7 @@ def load_data():
     return sessions, outcome, response
 
 
-# # network 
-# def build_network(first_outcome, omega, theta):
 
-#     network = (
-
-#         Network()
-#         .add_nodes(precision=1 / NOISE_SD ** 2)                                                     # 0 u
-#         .add_nodes(value_children=0, mean=first_outcome, precision=1 / 3, tonic_volatility=omega)   # 1 x
-#         .add_nodes(volatility_children=1, mean=4, precision=10, tonic_volatility=theta)            # 2 x_v
-#     )
-
-#     return network
 
 def build_network(first_outcome, omega, theta, omega_alpha):
 
