@@ -15,12 +15,12 @@ DATA = "data/data_trial_preprocessed.csv"
 N_TRIALS = 240
 FIT_END = 120         
 
-#HIDDENL = 8 
-#HIDDENL = 16 
-#HIDDENL = 32 
-HIDDENL = 64 
+#HIDDEN_DIM = 8 
+#HIDDEN_DIM = 16 
+#HIDDEN_DIM = 32 
+HIDDEN_DIM = 64 
 
-OUT = "lstm_out_" + str(HIDDENL)
+OUT = "lstm_out_" + str(HIDDEN_DIM)
 #OUT = "lstm_out_16"
 #OUT = "lstm_out_32"
 #OUT = "lstm_out_64"
@@ -74,8 +74,8 @@ class LSTMNetwork(nn.Module):
         
         super().__init__()
         
-        self.lstm = nn.LSTM(input_size=1, hidden_size=HIDDENL, batch_first=True)
-        self.output = nn.Linear(HIDDENL, 1)
+        self.lstm = nn.LSTM(input_size=1, hidden_size=HIDDEN_DIM, batch_first=True)
+        self.output = nn.Linear(HIDDEN_DIM, 1)
 
 
     def forward(self, inputs):
@@ -196,7 +196,7 @@ if __name__ == "__main__":
     print_errors(prediction, outcome, response)
 
     # save and plot
-    torch.save(network.state_dict(), OUT + "/lstm_weights_{HIDDENL}.pt")
+    torch.save(network.state_dict(), OUT + "/lstm_weights_{HIDDEN_DIM}.pt")
 
     save_predictions(sessions, prediction, OUT + "/lstm_predictions.csv")
 
