@@ -132,7 +132,6 @@ def print_errors(prediction, outcome, response):
     test_error = np.sqrt(np.nanmean(error[:, FIT_END - 1:] ** 2))
     baseline_error = np.sqrt(np.nanmean(baseline[:, FIT_END - 1:] ** 2))
 
-    e
 
     print("fit trial err  (2 to " + str(FIT_END) + "): " + str(fit_error) + " points")
     print("test trial err (" + str(FIT_END + 1) + " to " + str(N_TRIALS) + "): " + str(test_error) + " points")
